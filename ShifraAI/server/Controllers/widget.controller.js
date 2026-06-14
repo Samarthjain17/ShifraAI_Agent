@@ -20,8 +20,8 @@ export const askWidget = async (req, res) => {
 
         // 2. Check SaaS Limits (Monetization Logic) 💰
         if (user.plan === "free" && user.totalMessages >= user.requestLimit) {
-            return res.status(200).json({ 
-                answer: "This assistant has reached its free limit. Please ask the website owner to upgrade their plan." 
+            return res.status(200).json({
+                answer: "This assistant has reached its free limit. Please ask the website owner to upgrade their plan."
             });
         }
 
@@ -40,18 +40,18 @@ export const askWidget = async (req, res) => {
 
             const availablePages = (user.pages && user.pages.length > 0) ? user.pages : demoPages;
 
-            const matchedPage = availablePages.find(page => 
-                page.keywords.some(kw => lowerMsg.includes(kw.toLowerCase())) || 
+            const matchedPage = availablePages.find(page =>
+                page.keywords.some(kw => lowerMsg.includes(kw.toLowerCase())) ||
                 lowerMsg.includes(page.name.toLowerCase())
             );
 
             if (matchedPage) {
                 if (user.plan === "free") user.totalMessages += 1;
                 await user.save();
-                
-                return res.status(200).json({ 
-                    action: "navigate", 
-                    path: matchedPage.path 
+
+                return res.status(200).json({
+                    action: "navigate",
+                    path: matchedPage.path
                 });
             }
         }
@@ -73,26 +73,26 @@ export const askWidget = async (req, res) => {
         // Scenario A: User gave contact info (Save to DB)
         if (hasContactInfo) {
             const contactInfo = processedMsg.match(emailRegex)?.[0] || processedMsg.replace(/\s+/g, "").match(phoneRegex)?.[0];
-            
-            user.leads.push({ 
-                contactInfo: contactInfo, 
-                message: message 
+
+            user.leads.push({
+                contactInfo: contactInfo,
+                message: message
             });
             if (user.plan === "free") user.totalMessages += 1;
             await user.save();
 
-            return res.status(200).json({ 
-                answer: "Got it! I have securely saved your contact details. Our human team will reach out to you shortly." 
+            return res.status(200).json({
+                answer: "Got it! I have securely saved your contact details. Our human team will reach out to you shortly."
             });
-        } 
-        
+        }
+
         // Scenario B: User asked for human, but hasn't given info yet
         else if (asksForHuman) {
             if (user.plan === "free") user.totalMessages += 1;
             await user.save();
-            
-            return res.status(200).json({ 
-                answer: "I can connect you with our human support team. Please share your email ID or phone number." 
+
+            return res.status(200).json({
+                answer: "I can connect you with our human support team. Please share your email ID or phone number."
             });
         }
 
@@ -107,7 +107,10 @@ export const askWidget = async (req, res) => {
 
         const genAI = new GoogleGenerativeAI(apiKey);
         // Using 1.5-flash to avoid '503 Service Unavailable' errors from heavy traffic
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+        // 🔥 FIX: Using the most stable model name to avoid 404 errors
+        // 🔥 FIX: Back to the stable and supported 1.5-flash model!
+        // 🔥 FIX: Using the Gemini 2.5 model as you correctly pointed out!
+        const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
         // 🔥 THE MAGIC PROMPT (Trained on Builder Data) 🔥
         // 🔥 THE MAGIC RAG PROMPT 🔥
@@ -129,14 +132,14 @@ export const askWidget = async (req, res) => {
 
         const chatSession = model.startChat({
             history: [
-                { role: "user", parts: [{ text: systemPrompt }] }, 
+                { role: "user", parts: [{ text: systemPrompt }] },
                 { role: "model", parts: [{ text: "Understood. I will follow these instructions strictly." }] }
             ]
         });
 
         const result = await chatSession.sendMessage(message);
         let answer = result.response.text();
-        
+
         // Clean markdown just in case
         answer = answer.replace(/[*_#`]/g, '');
 

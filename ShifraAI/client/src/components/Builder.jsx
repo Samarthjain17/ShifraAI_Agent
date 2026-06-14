@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import axios from 'axios';
 
 const Builder = ({ user, setUser }) => {
@@ -24,11 +24,18 @@ const Builder = ({ user, setUser }) => {
   const usagePercentage = Math.min((messagesUsed / limit) * 100, 100).toFixed(1);
   const costSaved = (messagesUsed * 0.05).toFixed(2); 
 
-  // 🔥 THE RAG ENGINE: Web Scraper Function 🔥
+  // 🔥 THE RAG ENGINE: Web Scraper Function (Fixed with Email Fallback) 🔥
   const handleScrapeWebsite = async (e) => {
     e.preventDefault();
     if (!websiteUrl) {
       setScrapeMessage("⚠️ Please enter a website URL first.");
+      return;
+    }
+
+    const currentUserId = user?._id || user?.id || user?.email;
+    
+    if (!currentUserId) {
+      setScrapeMessage("❌ Session lost. Please click Logout and Login again to fix this.");
       return;
     }
 
@@ -37,7 +44,7 @@ const Builder = ({ user, setUser }) => {
 
     try {
       const response = await axios.post("http://localhost:8000/api/scraper/scrape", {
-        userId: user._id,
+        userId: currentUserId,
         websiteUrl: websiteUrl
       });
       setScrapeMessage("✅ " + response.data.message);
@@ -49,6 +56,7 @@ const Builder = ({ user, setUser }) => {
     }
   };
 
+  // 🔐 THE SAVE FUNCTION (Fixed with Cookies & Tokens) 🔐
   const handleSaveAssistant = async (e) => {
     e.preventDefault();
     setIsLoading(true);
@@ -61,6 +69,8 @@ const Builder = ({ user, setUser }) => {
     }
 
     try {
+      const token = localStorage.getItem("token") || sessionStorage.getItem("token") || "";
+
       const response = await axios.post("http://localhost:8000/api/user/save-assistant", {
         userEmail: user.email,
         assistantName,
@@ -70,6 +80,11 @@ const Builder = ({ user, setUser }) => {
         tone,
         theme,
         geminiApiKey
+      }, {
+        withCredentials: true, // Forces cookies to be sent
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
       });
 
       setMessage("✅ Assistant Saved & Trained Successfully!");
@@ -84,7 +99,7 @@ const Builder = ({ user, setUser }) => {
     }
   };
 
-  const embedCode = `<script src="http://localhost:5173/assistant.js" data-user-id="${user?._id}"></script>`;
+  const embedCode = `<script src="http://localhost:5173/assistant.js" data-user-id="${user?._id || user?.email}"></script>`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(embedCode);
@@ -166,7 +181,7 @@ const Builder = ({ user, setUser }) => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-indigo-600">{lead.contactInfo}</td>
                       <td className="px-6 py-4 text-sm text-gray-700 italic">"{lead.message}"</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {new Date(lead.createdAt).toLocaleDateString()}
+                        {lead.createdAt ? new Date(lead.createdAt).toLocaleDateString() : 'N/A'}
                       </td>
                     </tr>
                   ))}
@@ -198,15 +213,15 @@ const Builder = ({ user, setUser }) => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Assistant Name</label>
-                  <input type="text" value={assistantName} onChange={(e) => setAssistantName(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50" placeholder="e.g. AURA" required />
+                  <input type="text" value={assistantName} onChange={(e) => setAssistantName(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50" placeholder="e.g. AURA" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Business Name</label>
-                  <input type="text" value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50" placeholder="e.g. Acme Corp" required />
+                  <input type="text" value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50" placeholder="e.g. Acme Corp" />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Business Type / Industry</label>
-                  <input type="text" value={businessType} onChange={(e) => setBusinessType(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50" placeholder="e.g. E-commerce, SaaS, Real Estate" required />
+                  <input type="text" value={businessType} onChange={(e) => setBusinessType(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50" placeholder="e.g. E-commerce, SaaS, Real Estate" />
                 </div>
               </div>
             </div>
@@ -220,7 +235,7 @@ const Builder = ({ user, setUser }) => {
                 <label className="block text-sm font-bold text-indigo-800 mb-2">Option A: Auto-Train from Website (Beta)</label>
                 <div className="flex flex-col sm:flex-row gap-3">
                   <input type="url" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} className="flex-1 px-4 py-3 rounded-xl border border-indigo-200 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="https://your-website.com" />
-                  <button onClick={handleScrapeWebsite} disabled={isScraping} className={`px-6 py-3 text-white font-bold rounded-xl transition-all ${isScraping ? 'bg-indigo-400 cursor-wait' : 'bg-indigo-600 hover:bg-indigo-700 shadow-md'}`}>
+                  <button onClick={handleScrapeWebsite} disabled={isScraping} type="button" className={`px-6 py-3 text-white font-bold rounded-xl transition-all ${isScraping ? 'bg-indigo-400 cursor-wait' : 'bg-indigo-600 hover:bg-indigo-700 shadow-md'}`}>
                     {isScraping ? "Scraping..." : "Scrape & Train"}
                   </button>
                 </div>
@@ -261,7 +276,7 @@ const Builder = ({ user, setUser }) => {
           </form>
 
           {/* EMBED CODE */}
-          {user?._id && (
+          {user && (
             <div className="bg-gray-50 px-10 py-8 border-t border-gray-200">
               <h3 className="text-lg font-bold text-gray-800 mb-2">Embed on your Website</h3>
               <p className="text-sm text-gray-500 mb-4">Copy and paste this script tag just before the closing <code>&lt;/body&gt;</code> tag of your HTML file.</p>
@@ -281,4 +296,4 @@ const Builder = ({ user, setUser }) => {
   );
 };
 
-export default Builder;
+export default Builder

@@ -9,6 +9,7 @@ import chatRoutes from './routes/chat.route.js';
 import widgetRoutes from './routes/widget.route.js';
 import scraperRoutes from './routes/scraper.route.js';
 
+
 dotenv.config();
 const app = express();
 

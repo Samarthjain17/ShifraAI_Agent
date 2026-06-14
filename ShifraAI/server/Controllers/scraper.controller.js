@@ -34,7 +34,15 @@ export const scrapeWebsiteAndTrain = async (req, res) => {
         }
 
         // 6. Save this scraped knowledge to the User's Database
-        const user = await User.findById(userId);
+        // 6. Save this scraped knowledge to the User's Database
+        let user;
+        // Agar userId mein '@' hai, toh matlab frontend ne email bheja hai
+        if (userId.includes('@')) {
+            user = await User.findOne({ email: userId });
+        } else {
+            user = await User.findById(userId);
+        }
+
         if (!user) return res.status(404).json({ error: "User not found" });
 
         user.websiteUrl = websiteUrl;
