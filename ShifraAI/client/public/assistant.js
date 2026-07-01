@@ -1,4 +1,4 @@
-// 🚀 AURA AI - Multi-Language Embed Script (With Desi Hindi Accent) 🚀
+// 🚀 AURA AI - Multi-Language Embed Script (Hinglish Optimized Tone) 🚀
 
 (function() {
     const currentScript = document.currentScript;
@@ -10,7 +10,6 @@
         return;
     }
 
-    // 1. Premium CSS Inject
     const style = document.createElement('style');
     style.innerHTML = `
         .aura-floating-btn { position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #a855f7); color: white; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 999999; font-size: 28px; display: flex; align-items: center; justify-content: center; transition: transform 0.3s ease; }
@@ -32,7 +31,6 @@
     `;
     document.head.appendChild(style);
 
-    // 2. HTML Structure
     const container = document.createElement('div');
     container.id = "aura-widget-container";
     const toggleBtn = document.createElement('button');
@@ -51,7 +49,6 @@
     container.appendChild(toggleBtn);
     document.body.appendChild(container);
 
-    // 3. Widget Toggle Logic
     let isOpen = false;
     const chatBody = document.getElementById('aura-chat-body');
     toggleBtn.addEventListener('click', () => {
@@ -84,7 +81,6 @@
         }
     }
 
-    // 4. 🚀 BACKEND API CALL
     async function askAuraBackend(userMessage) {
         showTyping();
         try {
@@ -110,29 +106,27 @@
         }
     }
 
-    // 5. 🧠 ADVANCED ACCENT & VOICE SWITCHER (Hindi / English)
-    window.speechSynthesis.getVoices(); // Pre-load voices
+    // 5. 🧠 ADVANCED ACCENT SWITCHER (Hinglish Optimized)
+    window.speechSynthesis.getVoices(); 
 
     function speakText(text) {
         if (!text) return;
         if (window.speechSynthesis.speaking) window.speechSynthesis.cancel();
         
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.0; // Normal speed for natural tone
-
-        // Auto-Detect Language using Regex
-        const isHindi = /[\u0900-\u097F]/.test(text);
-        utterance.lang = isHindi ? 'hi-IN' : 'en-IN'; 
+        utterance.rate = 1.0; 
         
-        // Find authentic Indian/Hindi voice
+        // Use Indian English explicitly to read Roman/Hinglish text naturally
+        utterance.lang = 'en-IN'; 
+        
         const voices = window.speechSynthesis.getVoices();
-        let targetVoice;
-
-        if (isHindi) {
-            targetVoice = voices.find(v => v.lang === 'hi-IN' || v.name.includes('Hindi'));
-        } else {
-            targetVoice = voices.find(v => v.lang === 'en-IN' || v.name.includes('India'));
-        }
+        
+        // Dhoondho best Indian English voice
+        const targetVoice = voices.find(v => 
+            v.name.includes('Google UK English Female') || // Sounds natural for Hinglish
+            v.lang === 'en-IN' || 
+            v.name.includes('India')
+        );
 
         if (targetVoice) {
             utterance.voice = targetVoice;
@@ -141,7 +135,6 @@
         window.speechSynthesis.speak(utterance);
     }
 
-    // 6. 🔥 DSP ENGINE & SPEECH RECOGNITION
     const micBtn = document.getElementById('aura-mic-btn');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition;
@@ -149,7 +142,7 @@
     if (SpeechRecognition) {
         recognition = new SpeechRecognition();
         recognition.continuous = false;
-        recognition.lang = 'hi-IN'; // Good for catching both Hindi & English
+        recognition.lang = 'hi-IN'; // Picks up both Hindi and English well
     }
 
     let isListening = false;

@@ -37,12 +37,23 @@ export const askWidget = async (req, res) => {
         else if (emailMatch) extractedContact = emailMatch[0];
 
         if (extractedContact) {
-            user.leads.push({ contactInfo: extractedContact, message: message });
+            user.leads.push({
+                contactInfo: extractedContact,
+                message: message
+            });
             await user.save();
-            await sendLeadAlertEmail({ contactInfo: extractedContact, message: message }, user.email);
+
+            await sendLeadAlertEmail({
+                contactInfo: extractedContact,
+                message: message
+            }, user.email);
+
             user.totalMessages += 1;
             await user.save();
-            return res.status(200).json({ response: "Got it! I have saved your contact details. Our team will get back to you shortly." });
+
+            return res.status(200).json({ 
+                response: "Got it! I have saved your contact details. Our team will get back to you shortly." 
+            });
         }
 
         let apiKey = user.geminiApiKey;
@@ -59,7 +70,7 @@ export const askWidget = async (req, res) => {
         const genAI = new GoogleGenerativeAI(apiKey);
         const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
-        // 🧠 NAYA PROMPT: Multi-Language Rule Added
+        // 🧠 THE SMART SYSTEM PROMPT (Hinglish Optimization)
         const systemPrompt = `You are ${user.assistantName}, an AI voice assistant representing ${user.businessName}.
         Business Type: ${user.businessType}.
         Knowledge Base / Rules: ${user.businessDescription}.
@@ -70,10 +81,10 @@ export const askWidget = async (req, res) => {
         2. Answer strictly based on the Knowledge Base provided.
         3. If you don't know the answer, politely decline and ask for their 10-digit phone number or email.
         
-        🌍 MULTI-LANGUAGE CAPABILITY:
-        - Analyze the language the user is speaking or typing in.
-        - YOU MUST reply in the EXACT SAME LANGUAGE. 
-        - If they speak Hindi, reply purely in Hindi (Devanagari script). If Hinglish, reply in Hinglish. If Spanish, reply in Spanish.
+        🌍 MULTI-LANGUAGE CAPABILITY (HINGLISH FOCUS):
+        - If the user speaks in English, reply in English.
+        - If the user speaks in Hindi or Hinglish, YOU MUST REPLY IN HINGLISH (Roman Script). 
+        - DO NOT use Devanagari script (हिंदी). Always write Hindi using English alphabets (e.g., "Main aapki kaise madad kar sakti hoon?").
         
         🚨 EMOTION DETECTION & ESCALATION RULE:
         If the user is expressing anger, extreme frustration, or aggressively demanding a human agent:
@@ -83,7 +94,7 @@ export const askWidget = async (req, res) => {
         const chat = model.startChat({
             history: [
                 { role: "user", parts: [{ text: systemPrompt }] },
-                { role: "model", parts: [{ text: "Understood. I will strictly follow the multi-language rules and apply the [URGENT_ESCALATION] tag if the user is angry." }] }
+                { role: "model", parts: [{ text: "Understood. I will strictly follow the Hinglish rules and apply the [URGENT_ESCALATION] tag if the user is angry." }] }
             ]
         });
 
