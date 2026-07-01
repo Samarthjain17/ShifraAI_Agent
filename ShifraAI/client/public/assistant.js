@@ -1,4 +1,4 @@
-// 🚀 AURA AI - Multi-Language Embed Script
+// 🚀 AURA AI - Multi-Language Embed Script (With Desi Hindi Accent) 🚀
 
 (function() {
     const currentScript = document.currentScript;
@@ -10,6 +10,7 @@
         return;
     }
 
+    // 1. Premium CSS Inject
     const style = document.createElement('style');
     style.innerHTML = `
         .aura-floating-btn { position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #a855f7); color: white; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 999999; font-size: 28px; display: flex; align-items: center; justify-content: center; transition: transform 0.3s ease; }
@@ -31,6 +32,7 @@
     `;
     document.head.appendChild(style);
 
+    // 2. HTML Structure
     const container = document.createElement('div');
     container.id = "aura-widget-container";
     const toggleBtn = document.createElement('button');
@@ -49,6 +51,7 @@
     container.appendChild(toggleBtn);
     document.body.appendChild(container);
 
+    // 3. Widget Toggle Logic
     let isOpen = false;
     const chatBody = document.getElementById('aura-chat-body');
     toggleBtn.addEventListener('click', () => {
@@ -75,9 +78,13 @@
         chatBody.scrollTop = chatBody.scrollHeight;
     }
     function removeTyping() {
-        if (typingElement) { chatBody.removeChild(typingElement); typingElement = null; }
+        if (typingElement && chatBody.contains(typingElement)) { 
+            chatBody.removeChild(typingElement); 
+            typingElement = null; 
+        }
     }
 
+    // 4. 🚀 BACKEND API CALL
     async function askAuraBackend(userMessage) {
         showTyping();
         try {
@@ -98,37 +105,51 @@
             speakText(data.response || data.answer);
         } catch (error) {
             removeTyping();
-            appendMessage("Sorry, servers down. 🧘‍♂️", 'ai');
+            appendMessage("Sorry, my servers are currently down. 🧘‍♂️", 'ai');
             speakText("Sorry, servers down.");
         }
     }
 
-    // 🧠 NAYA FUNCTION: Multi-Language Accent Switcher
+    // 5. 🧠 ADVANCED ACCENT & VOICE SWITCHER (Hindi / English)
+    window.speechSynthesis.getVoices(); // Pre-load voices
+
     function speakText(text) {
         if (!text) return;
         if (window.speechSynthesis.speaking) window.speechSynthesis.cancel();
         
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.05;
+        utterance.rate = 1.0; // Normal speed for natural tone
 
         // Auto-Detect Language using Regex
         const isHindi = /[\u0900-\u097F]/.test(text);
+        utterance.lang = isHindi ? 'hi-IN' : 'en-IN'; 
         
+        // Find authentic Indian/Hindi voice
+        const voices = window.speechSynthesis.getVoices();
+        let targetVoice;
+
         if (isHindi) {
-            utterance.lang = 'hi-IN'; // Pure Hindi Accent
+            targetVoice = voices.find(v => v.lang === 'hi-IN' || v.name.includes('Hindi'));
         } else {
-            utterance.lang = 'en-IN'; // Default Indian English
+            targetVoice = voices.find(v => v.lang === 'en-IN' || v.name.includes('India'));
         }
+
+        if (targetVoice) {
+            utterance.voice = targetVoice;
+        }
+
         window.speechSynthesis.speak(utterance);
     }
 
+    // 6. 🔥 DSP ENGINE & SPEECH RECOGNITION
     const micBtn = document.getElementById('aura-mic-btn');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition;
+    
     if (SpeechRecognition) {
         recognition = new SpeechRecognition();
         recognition.continuous = false;
-        recognition.lang = 'hi-IN'; // Captures both Hindi & English better
+        recognition.lang = 'hi-IN'; // Good for catching both Hindi & English
     }
 
     let isListening = false;
@@ -146,6 +167,7 @@
             micBtn.style.background = '#22c55e';
             visualize();
         } catch (err) {
+            console.error("Mic access denied", err);
             micBtn.style.background = '#22c55e';
         }
     }
@@ -180,7 +202,11 @@
             recognition.stop();
             stopVisualizer();
         } else {
-            if (!isOpen) { isOpen = true; chatWindow.style.display = 'flex'; toggleBtn.innerHTML = '✖'; }
+            if (!isOpen) { 
+                isOpen = true; 
+                chatWindow.style.display = 'flex'; 
+                toggleBtn.innerHTML = '✖'; 
+            }
             recognition.start();
             startVisualizer(); 
         }
