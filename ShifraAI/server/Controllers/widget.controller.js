@@ -1,8 +1,6 @@
-import User from '../models/user.model.js';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import dotenv from 'dotenv';
-
-dotenv.config();
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import User from "../models/user.model.js"; 
+import { sendLeadAlertEmail } from "../utils/sendEmail.js";
 
 export const askWidget = async (req, res) => {
     try {
@@ -12,145 +10,101 @@ export const askWidget = async (req, res) => {
             return res.status(400).json({ error: "Missing User ID or Message" });
         }
 
-        // 1. Find the SaaS Client (User) who owns this widget
-        const user = await User.findById(userId);
+        let user;
+        if (userId.includes('@')) {
+            user = await User.findOne({ email: userId });
+        } else {
+            user = await User.findById(userId);
+        }
+
         if (!user) {
             return res.status(404).json({ error: "Widget owner not found!" });
         }
 
-        // 2. Check SaaS Limits (Monetization Logic) 💰
-        if (user.plan === "free" && user.totalMessages >= user.requestLimit) {
-            return res.status(200).json({
-                answer: "This assistant has reached its free limit. Please ask the website owner to upgrade their plan."
-            });
+        const limit = user.requestLimit || 200;
+        if (user.totalMessages >= limit) {
+            return res.status(403).json({ error: "Widget request limit reached for this account." });
         }
 
-        const lowerMsg = message.toLowerCase();
+        const phoneRegex = /\b\d{10}\b/;
+        const emailRegex = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/;
+        
+        let extractedContact = null;
+        const phoneMatch = message.match(phoneRegex);
+        const emailMatch = message.match(emailRegex);
 
-        // 3. Smart Voice Navigation Logic 🧭
-        const navKeywords = ["open", "go to", "navigate to", "show", "take me to"];
-        const isNavCommand = navKeywords.some(kw => lowerMsg.startsWith(kw));
+        if (phoneMatch) extractedContact = phoneMatch[0];
+        else if (emailMatch) extractedContact = emailMatch[0];
 
-        if (isNavCommand) {
-            // 🔥 DEMO ROUTES: Agar database mein pages nahi hain, toh inko use karega 🔥
-            const demoPages = [
-                { name: "builder", keywords: ["builder", "dashboard"], path: "/builder" },
-                { name: "home", keywords: ["home", "main"], path: "/" }
-            ];
-
-            const availablePages = (user.pages && user.pages.length > 0) ? user.pages : demoPages;
-
-            const matchedPage = availablePages.find(page =>
-                page.keywords.some(kw => lowerMsg.includes(kw.toLowerCase())) ||
-                lowerMsg.includes(page.name.toLowerCase())
-            );
-
-            if (matchedPage) {
-                if (user.plan === "free") user.totalMessages += 1;
-                await user.save();
-
-                return res.status(200).json({
-                    action: "navigate",
-                    path: matchedPage.path
-                });
-            }
-        }
-
-        // 4. 🚀 PHASE 2: Human Handoff & Lead Capture Engine 🚀
-        // Convert spoken "at the rate" to "@" and "dot" to "."
-        let processedMsg = lowerMsg
-            .replace(/at the rate/g, "@")
-            .replace(/ dot /g, ".")
-            .replace(/\s+@\s+/g, "@")   // Remove accidental spaces around @
-            .replace(/\s*\.\s*/g, "."); // Remove accidental spaces around dot
-
-        const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
-        const phoneRegex = /\b\d{10}\b/; // Simple 10 digit phone regex
-
-        const hasContactInfo = emailRegex.test(processedMsg) || phoneRegex.test(processedMsg.replace(/\s+/g, ""));
-        const asksForHuman = ["human", "contact", "call me", "support", "talk to someone", "help"].some(kw => processedMsg.includes(kw));
-
-        // Scenario A: User gave contact info (Save to DB)
-        if (hasContactInfo) {
-            const contactInfo = processedMsg.match(emailRegex)?.[0] || processedMsg.replace(/\s+/g, "").match(phoneRegex)?.[0];
-
-            user.leads.push({
-                contactInfo: contactInfo,
-                message: message
-            });
-            if (user.plan === "free") user.totalMessages += 1;
+        if (extractedContact) {
+            user.leads.push({ contactInfo: extractedContact, message: message });
             await user.save();
-
-            return res.status(200).json({
-                answer: "Got it! I have securely saved your contact details. Our human team will reach out to you shortly."
-            });
-        }
-
-        // Scenario B: User asked for human, but hasn't given info yet
-        else if (asksForHuman) {
-            if (user.plan === "free") user.totalMessages += 1;
+            await sendLeadAlertEmail({ contactInfo: extractedContact, message: message }, user.email);
+            user.totalMessages += 1;
             await user.save();
-
-            return res.status(200).json({
-                answer: "I can connect you with our human support team. Please share your email ID or phone number."
-            });
+            return res.status(200).json({ response: "Got it! I have saved your contact details. Our team will get back to you shortly." });
         }
 
-        // 5. Custom AI Response Generation (Gemini API) 🧠
         let apiKey = user.geminiApiKey;
-        if (!apiKey) {
-            const envKeys = process.env.GEMINI_API_KEYS;
-            apiKey = envKeys ? envKeys.split(',')[0].trim() : null;
-        }
 
-        if (!apiKey) throw new Error("No API Key available");
+        if (!apiKey) {
+            if (!process.env.GEMINI_API_KEYS) {
+                return res.status(500).json({ error: "System Error: No AI keys found in server." });
+            }
+            const keysArray = process.env.GEMINI_API_KEYS.split(',').map(key => key.trim());
+            const randomIndex = Math.floor(Math.random() * keysArray.length);
+            apiKey = keysArray[randomIndex];
+        }
 
         const genAI = new GoogleGenerativeAI(apiKey);
-        // Using 1.5-flash to avoid '503 Service Unavailable' errors from heavy traffic
-        // 🔥 FIX: Using the most stable model name to avoid 404 errors
-        // 🔥 FIX: Back to the stable and supported 1.5-flash model!
-        // 🔥 FIX: Using the Gemini 2.5 model as you correctly pointed out!
         const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
-        // 🔥 THE MAGIC PROMPT (Trained on Builder Data) 🔥
-        // 🔥 THE MAGIC RAG PROMPT 🔥
-        const systemPrompt = `
-            You are ${user.assistantName}, a ${user.tone} and helpful AI voice assistant for a business named "${user.businessName}".
-            Business Type: ${user.businessType}.
-            Manual Business Rules: ${user.businessDescription}.
-            
-            Website Knowledge Base (Scraped Data):
-            """
-            ${user.scrapedContent ? user.scrapedContent : "No website data provided."}
-            """
-            
-            Strict Rules:
-            1. Keep your answers very short, concise, and conversational (1-2 lines max) because they will be converted to speech.
-            2. NEVER use markdown (no asterisks **, hashtags #, or bold text).
-            3. Answer STRICTLY based on the Manual Rules and Website Knowledge Base provided above. If the user asks something unrelated to this business, politely decline.
-        `;
+        // 🧠 NAYA PROMPT: Multi-Language Rule Added
+        const systemPrompt = `You are ${user.assistantName}, an AI voice assistant representing ${user.businessName}.
+        Business Type: ${user.businessType}.
+        Knowledge Base / Rules: ${user.businessDescription}.
+        Tone: ${user.tone}.
+        
+        CRITICAL INSTRUCTIONS:
+        1. Keep your answers conversational, concise, and human-like.
+        2. Answer strictly based on the Knowledge Base provided.
+        3. If you don't know the answer, politely decline and ask for their 10-digit phone number or email.
+        
+        🌍 MULTI-LANGUAGE CAPABILITY:
+        - Analyze the language the user is speaking or typing in.
+        - YOU MUST reply in the EXACT SAME LANGUAGE. 
+        - If they speak Hindi, reply purely in Hindi (Devanagari script). If Hinglish, reply in Hinglish. If Spanish, reply in Spanish.
+        
+        🚨 EMOTION DETECTION & ESCALATION RULE:
+        If the user is expressing anger, extreme frustration, or aggressively demanding a human agent:
+        - YOU MUST start your response exactly with this tag: [URGENT_ESCALATION]
+        - Apologize profusely and ask for their contact info so a senior executive can call them immediately.`;
 
-        const chatSession = model.startChat({
+        const chat = model.startChat({
             history: [
                 { role: "user", parts: [{ text: systemPrompt }] },
-                { role: "model", parts: [{ text: "Understood. I will follow these instructions strictly." }] }
+                { role: "model", parts: [{ text: "Understood. I will strictly follow the multi-language rules and apply the [URGENT_ESCALATION] tag if the user is angry." }] }
             ]
         });
 
-        const result = await chatSession.sendMessage(message);
-        let answer = result.response.text();
+        const result = await chat.sendMessage(message);
+        let aiResponse = result.response.text();
 
-        // Clean markdown just in case
-        answer = answer.replace(/[*_#`]/g, '');
+        if (aiResponse.includes('[URGENT_ESCALATION]')) {
+            aiResponse = aiResponse.replace('[URGENT_ESCALATION]', '').trim();
+            await sendLeadAlertEmail({
+                contactInfo: "Anonymous (Needs Attention)",
+                message: `URGENT/ANGRY USER: "${message}" \n\nAI Replied: "${aiResponse}"`
+            }, user.email);
+        }
 
-        // 6. Update SaaS Usage 📈
-        if (user.plan === "free") user.totalMessages += 1;
+        user.totalMessages += 1;
         await user.save();
 
-        return res.status(200).json({ answer });
+        res.status(200).json({ response: aiResponse });
 
     } catch (error) {
-        console.error("❌ Widget API Error:", error);
-        res.status(500).json({ error: "Server Error" });
+        console.error("Widget API Error:", error);
+        res.status(500).json({ error: "Something went wrong in the AI processing." });
     }
 };
